@@ -1,5 +1,6 @@
 const dataFiles = ["customers", "riders", "orders", "order_logs"];
 const state = { view: "overview", data: null, range: null };
+let carrybeeMap = null, carrybeeMapLayers = null;
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const fmt = (n) => new Intl.NumberFormat("en-US").format(n || 0);
@@ -266,6 +267,91 @@ function renderTrend(days) {
     hit.addEventListener("mouseleave", () => tip.style.display = "none");
   });
 }
+function ensureCarrybeeMap() {
+  if (carrybeeMap || !window.L) return Boolean(carrybeeMap);
+  const mapNode = $("#delivery-map");
+  if (!mapNode) return false;
+  carrybeeMap = L.map(mapNode, { zoomControl: false, scrollWheelZoom: true }).setView([23.85, 90.25], 6);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+  }).addTo(carrybeeMap);
+  L.control.zoom({ position: "topright" }).addTo(carrybeeMap);
+  carrybeeMapLayers = L.layerGroup().addTo(carrybeeMap);
+  return true;
+}
+function renderCarrybeeMap(fit = false) {
+  if (!state.data || !carrybeeMap || !carrybeeMapLayers) return;
+  carrybeeMapLayers.clearLayers();
+  const coords = window.CARRYBEE_CITY_COORDS || {}, orders = getOrders(), routeCounts = new Map(), touches = new Map();
+  const totals = new Map();
+  orders.forEach((order) => {
+    const route = `${order.pickupCity}\u0000${order.deliveryCity}`;
+    routeCounts.set(route, (routeCounts.get(route) || 0) + 1);
+    [order.pickupCity, order.deliveryCity].forEach((city) => touches.set(city, (touches.get(city) || 0) + 1));
+    if (!totals.has(order.deliveryCity)) totals.set(order.deliveryCity, { total: 0, delivered: 0, breaches: 0 });
+    const city = totals.get(order.deliveryCity); city.total++;
+    if (order.status === "Delivery") city.delivered++;
+    if (hours(order) > (order.pickupCity === order.deliveryCity ? 24 : 48)) city.breaches++;
+  });
+  const routes = [...routeCounts].map(([key, count]) => { const [origin, destination] = key.split("\u0000"); return { origin, destination, count }; }).filter((r) => r.origin !== r.destination && coords[r.origin] && coords[r.destination]).sort((a, b) => b.count - a.count || a.origin.localeCompare(b.origin));
+  const limitValue = $("#map-route-limit")?.value || "15", shownRoutes = limitValue === "all" ? routes : routes.slice(0, Number(limitValue));
+  const maximum = Math.max(1, ...routes.map((route) => route.count));
+  shownRoutes.forEach((route) => {
+    const start = coords[route.origin], end = coords[route.destination];
+    L.polyline([[start.lat, start.lon], [end.lat, end.lon]], {
+      color: "#dc8957", weight: 1.2 + 3.2 * Math.sqrt(route.count / maximum), opacity: 0.36 + 0.46 * (route.count / maximum),
+      lineCap: "round", interactive: true
+    }).bindTooltip(`${escapeHtml(route.origin)} → ${escapeHtml(route.destination)} · ${route.count} orders`).addTo(carrybeeMapLayers);
+  });
+  const maxTouches = Math.max(1, ...touches.values());
+  [...touches.keys()].sort().forEach((name) => {
+    const point = coords[name]; if (!point) return;
+    const stat = totals.get(name) || { total: 0, delivered: 0, breaches: 0 }, count = touches.get(name) || 0;
+    const marker = L.circleMarker([point.lat, point.lon], {
+      radius: 5 + 10 * Math.sqrt(count / maxTouches), color: "#ffffff", weight: 1.5,
+      fillColor: "#80b78d", fillOpacity: 0.88
+    }).bindPopup(`<b>${escapeHtml(name)}</b><br>${fmt(count)} pickup/delivery touches in the filtered order set<br>${fmt(stat.total)} deliveries into this city · ${stat.total ? pct(stat.delivered / stat.total) : "0.0%"} success<br>${fmt(stat.breaches)} SLA breaches`);
+    marker.on("click", () => { const select = $("#city-detail-select"); if (select && [...select.options].some((o) => o.value === name)) { select.value = name; renderCityDetail(); } });
+    marker.addTo(carrybeeMapLayers);
+  });
+  const points = [...touches.keys()].map((name) => coords[name]).filter(Boolean).map((point) => [point.lat, point.lon]);
+  if (fit && points.length > 1) carrybeeMap.fitBounds(points, { padding: [28, 28], maxZoom: 7, animate: false });
+  $("#map-route-count").textContent = `${fmt(shownRoutes.length)} / ${fmt(routes.length)} LANES`;
+}
+const graphIds = ["trend-chart", "status-donut", "city-chart", "city-outcome-chart", "city-rate-chart", "delivery-map", "route-matrix", "rider-top-chart", "rider-low-chart", "rider-scatter", "reason-chart", "cohort-compare"];
+function installGraphZoomControls() {
+  graphIds.forEach((id) => {
+    const graph = $("#" + id), panel = graph?.closest(".panel"), head = panel?.querySelector(".panel-head");
+    if (!graph || !head) return;
+    if (id !== "delivery-map" && !graph.dataset.zoomFrame) {
+      const frame = document.createElement("div"); frame.className = "graph-zoom-frame";
+      graph.parentNode.insertBefore(frame, graph); frame.appendChild(graph); graph.dataset.zoomFrame = "true"; graph.dataset.zoomScale = "1"; graph.classList.add("graph-zoom-target");
+    }
+    if (head.querySelector(`[data-graph-controls="${id}"]`)) return;
+    const controls = document.createElement("div"); controls.className = "graph-zoom-controls"; controls.dataset.graphControls = id;
+    controls.setAttribute("aria-label", `${id.replaceAll("-", " ")} zoom controls`);
+    controls.innerHTML = `<button type="button" data-graph-zoom="out" data-graph-id="${id}" aria-label="Zoom out">−</button><button type="button" data-graph-zoom="reset" data-graph-id="${id}" aria-label="Reset zoom">1×</button><button type="button" data-graph-zoom="in" data-graph-id="${id}" aria-label="Zoom in">+</button>`;
+    head.appendChild(controls);
+  });
+}
+function changeGraphZoom(id, action) {
+  if (id === "delivery-map") {
+    if (!carrybeeMap) return;
+    if (action === "in") carrybeeMap.zoomIn(); else if (action === "out") carrybeeMap.zoomOut(); else carrybeeMap.fitBounds(Object.values(window.CARRYBEE_CITY_COORDS || {}).map((p) => [p.lat, p.lon]), { padding: [28, 28], maxZoom: 7 });
+    return;
+  }
+  const graph = $("#" + id); if (!graph) return;
+  let scale = Number(graph.dataset.zoomScale || 1);
+  const baseHeight = Number(graph.dataset.zoomBaseHeight || graph.offsetHeight || 1);
+  graph.dataset.zoomBaseHeight = String(baseHeight);
+  if (action === "in") scale = Math.min(2.4, Math.round((scale + 0.2) * 10) / 10);
+  else if (action === "out") scale = Math.max(0.6, Math.round((scale - 0.2) * 10) / 10);
+  else scale = 1;
+  graph.dataset.zoomScale = String(scale); graph.style.transform = `scale(${scale})`;
+  graph.style.marginBottom = `${Math.max(0, baseHeight * (scale - 1))}px`;
+  $(`[data-graph-controls="${id}"] [data-graph-zoom="reset"]`)?.replaceChildren(document.createTextNode(`${Math.round(scale * 100)}%`));
+}
 function renderMix(delivered, returned, lost) {
   const total = delivered + returned + lost;
   const d = total ? delivered / total * 100 : 0, r = total ? returned / total * 100 : 0;
@@ -474,7 +560,7 @@ function renderSql() {
   $("#sql-cards").innerHTML = sqlItems.map((item, i) => `<article class="sql-card"><div class="sql-head"><span class="sql-number">${String(i + 1).padStart(2, "0")}</span><span class="sql-title">${item.title}</span><span class="sql-result">${item.result}</span></div><div class="sql-body"><div class="sql-code"><button class="sql-copy" data-copy="${i}">COPY</button><pre>${escapeHtml(item.sql)}</pre></div><div class="sql-note"><b>ASSUMPTION / RESULT</b>${item.note}</div></div></article>`).join("");
 }
 function escapeHtml(value) { return value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
-function renderAll() { if (!state.data) return; renderOverview(); renderCityPerformance(); renderRiders(); renderOrders(); renderChanges(); renderQuality(); renderSql(); }
+function renderAll() { if (!state.data) return; renderOverview(); renderCityPerformance(); renderRiders(); renderOrders(); renderChanges(); renderQuality(); renderSql(); installGraphZoomControls(); renderCarrybeeMap(true); }
 function showView(name) {
   state.view = name;
   $$(".view").forEach((x) => x.classList.toggle("active", x.id === `view-${name}`));
@@ -483,6 +569,7 @@ function showView(name) {
   $("#crumb-title").textContent = titles[name];
   window.scrollTo({ top: 0, behavior: "smooth" });
   if (name === "overview") requestAnimationFrame(() => state.data && renderTrend(dailyGroups(getOrders())));
+  if (name === "cities") requestAnimationFrame(() => { if (ensureCarrybeeMap()) { carrybeeMap.invalidateSize(); renderCarrybeeMap(true); installGraphZoomControls(); } else { const mapNode = $("#delivery-map"); if (mapNode && !window.L) mapNode.innerHTML = '<div class="map-load-note">The map library could not load. Check your connection, then refresh.</div>'; } });
 }
 let toastTimer;
 function toast(message) { const el = $("#toast"); el.textContent = message; el.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 2200); }
@@ -508,6 +595,7 @@ document.addEventListener("click", (event) => {
   const city = event.target.closest("[data-city]"); if (city) { $("#city-detail-select").value = city.dataset.city; renderCityDetail(); document.querySelector(".city-detail-panel").scrollIntoView({ behavior: "smooth", block: "start" }); }
   const order = event.target.closest("[data-order-id]"); if (order) { renderOrderDetail(order.dataset.orderId); document.querySelector(".timeline-panel").scrollIntoView({ behavior: "smooth", block: "start" }); }
   const change = event.target.closest("[data-change-id]"); if (change) { $("#change-detail-select").value = change.dataset.changeId; renderChangeDetail(change.dataset.changeId); document.querySelector("#change-timeline").scrollIntoView({ behavior: "smooth", block: "center" }); }
+  const zoom = event.target.closest("[data-graph-zoom]"); if (zoom) { event.preventDefault(); changeGraphZoom(zoom.dataset.graphId, zoom.dataset.graphZoom); }
   const copy = event.target.closest("[data-copy]"); if (copy) copySql(Number(copy.dataset.copy));
 });
 $("#city-filter").addEventListener("change", renderAll);
@@ -518,6 +606,7 @@ $("#rider-search").addEventListener("input", renderRiders);
 $("#change-search").addEventListener("input", renderChanges);
 $("#change-status").addEventListener("change", renderChanges);
 $("#city-detail-select").addEventListener("change", renderCityDetail);
+$("#map-route-limit").addEventListener("change", () => renderCarrybeeMap(false));
 $("#order-detail-select").addEventListener("change", (e) => renderOrderDetail(e.target.value));
 $("#change-detail-select").addEventListener("change", (e) => renderChangeDetail(e.target.value));
 $("#rider-flagged-only").addEventListener("change", renderRiders);

@@ -14,18 +14,18 @@ Then open [http://localhost:8000](http://localhost:8000).
 
 ## What's included
 
-- **Dispatch overview:** destination and date filters; order volume and final-status charts; delivery success, daily average return ratio, and SLA breach metrics; city and route watch items.
 - **Dispatch overview:** order outcomes, daily trend, destination comparison, service levels, and operational watch items.
-- **City performance:** ranked scorecards, success and breach rates, route origin mix, rider contribution, and CSV export.
+- **City performance:** ranked scorecards, route origin mix, rider contribution, real Bangladesh map with aggregated order lanes, and CSV export. City markers use approximate city-centre coordinates; route links are straight lines, not driving directions.
 - **Rider board:** top and low success rankings, tenure and return-rate scatter, Q5 watchlist, roster search, and CSV export.
 - **Order analysis:** filter by order, customer, rider, route, outcome, pickup date, or close date; open a chronological log trail and export the matching rows.
 - **City changes:** reason mix, changed vs unchanged aging comparison, searchable route-change register, event details, and CSV export.
 - **Data quality:** key, relationship, timestamp, status, and route checks with source-date notes.
 - **SQL notebook:** six assessment queries with copy buttons and calculation notes.
 - **Theme:** switch between warm paper and dark dispatch themes; the choice is saved in the browser.
+- **Chart controls:** zoom in, zoom out, or reset each chart. The map also supports normal drag, wheel zoom, and Leaflet zoom buttons.
 - **Responsive layout:** tuned for both wide and narrow screens.
 
-All dates and measurements are derived from the assessment workbooks. The date range runs **2 March–21 April 2026** using order close date. City-level analysis uses `pickup_city` and `delivery_city`, as the brief specifies. Customer addresses are reduced to registered city and a structural address-part count before publication; street and zone text and customer names are not included in the public data bundle.
+All dates and measurements are derived from the assessment workbooks. The date range runs **2 March–21 April 2026** using order close date. City-level analysis uses `pickup_city` and `delivery_city`, as the brief specifies. Customer addresses are reduced to registered city and a structural address-part count before publication; street and zone text and customer names are not included in the public data bundle. Public map coordinates are city-centre reference points from the [Bangladesh district geocode dataset](https://github.com/nuhil/bangladesh-geocode/blob/master/districts/districts.sql), whose records point to district government portals. The basemap uses [OpenStreetMap](https://www.openstreetmap.org/copyright) with required attribution; its [tile usage policy](https://operations.osmfoundation.org/policies/tiles/) applies.
 
 ## Deploy with GitHub Pages
 
