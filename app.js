@@ -403,8 +403,11 @@ function renderOrders() {
   const visible = matches.slice(0, 100);
   $("#order-table").innerHTML = visible.map((o) => { const h = hours(o), limit = o.pickupCity === o.deliveryCity ? 24 : 48, breach = h > limit; return `<tr><td><button class="table-link" data-order-id="${o.id}">#${o.id}</button></td><td><span class="rate-chip ${o.status !== "Delivery" ? "high" : ""}">${o.status}</span></td><td>${o.customerId}</td><td>${escapeHtml(o.rider?.name || "Unknown")}</td><td>${escapeHtml(o.pickupCity)} → ${escapeHtml(o.deliveryCity)}</td><td>${day(o.pickedAt)}</td><td>${day(o.closedAt)}</td><td>${h.toFixed(1)} h</td><td><span class="rate-chip ${breach ? "high" : ""}">${breach ? "BREACH" : "OK"}</span></td></tr>`; }).join("") || '<tr class="empty-row"><td colspan="9">No orders match these filters.</td></tr>';
   $("#order-count").textContent = `SHOWING ${fmt(visible.length)} OF ${fmt(matches.length)} MATCHES`;
-  if (!$("#order-detail-select").value && matches.length) renderOrderDetail(matches[0].id);
-  else if (!state.data.orderMap.has(Number($("#order-detail-select").value)) && matches.length) renderOrderDetail(matches[0].id);
+  const selectedId = Number($("#order-detail-select").value);
+  const selectedStillVisible = matches.some((o) => o.id === selectedId);
+  if (selectedStillVisible) renderOrderDetail(selectedId);
+  else if (matches.length) renderOrderDetail(matches[0].id);
+  else renderOrderDetail(null);
 }
 
 function renderChanges() {
