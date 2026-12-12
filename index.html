@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101a21">
+  <meta name="description" content="An interactive operations dashboard built from CarryBee Express assessment data.">
+  <title>CarryBee | Dispatch desk</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="rail">
+      <a class="brand" href="#overview" aria-label="CarryBee home"><span class="bee-mark">c<span>+</span></span><span class="brand-name">carrybee<span>express</span></span></a>
+      <div class="rail-label">WORKSPACE</div>
+      <nav class="primary-nav" aria-label="Dashboard sections">
+        <button class="nav-item active" data-view="overview"><span class="nav-glyph">◫</span> Dispatch overview</button>
+        <button class="nav-item" data-view="riders"><span class="nav-glyph">↗</span> Rider board</button>
+        <button class="nav-item" data-view="exceptions"><span class="nav-glyph">◉</span> City changes <span class="nav-count" id="city-change-count">—</span></button>
+        <button class="nav-item" data-view="sql"><span class="nav-glyph">⌘</span> SQL notebook</button>
+      </nav>
+      <div class="rail-bottom">
+        <div class="source-card"><span class="source-dot"></span><div><b>Assessment data</b><small>4 source workbooks · local</small></div></div>
+        <a class="rail-link" href="README.md">About this dashboard <span>↗</span></a>
+        <div class="rail-foot">BUILT FOR THE LONG WAY HOME<br><span>CARRYBEE OPS / 2026</span></div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar"><div class="crumb"><span>OPERATIONS</span><i>/</i><b id="crumb-title">Dispatch overview</b></div><div class="top-meta"><span class="live-dot"></span> HISTORICAL SNAPSHOT <span class="top-divider"></span><span id="as-of-label">LOADING</span><button class="icon-button" id="export-csv" title="Export filtered orders as CSV" aria-label="Export filtered orders">↧</button></div></header>
+
+      <section class="view active" id="view-overview">
+        <div class="page-heading"><div><div class="eyebrow"><span class="eyebrow-mark">✳</span> THE DAILY FLIGHT PLAN <span class="eyebrow-rule"></span> <span id="date-window">—</span></div><h1>Every parcel has<br><em>a next move.</em></h1><p class="intro">A field view of what made it, what ran late, and where the network needs a hand.</p></div><div class="date-card"><div class="date-card-icon">▦</div><div><span>DATA WINDOW</span><b id="range-readout">—</b><small>Delivery close date · all consignments</small></div></div></div>
+        <div class="filter-bar"><label class="filter-label">SCOPE</label><label class="select-wrap"><span>DESTINATION</span><select id="city-filter"><option value="all">All cities</option></select></label><label class="select-wrap"><span>FROM</span><input type="date" id="from-date"></label><label class="select-wrap"><span>THROUGH</span><input type="date" id="to-date"></label><button id="reset-filters" class="reset-button">Reset ↺</button><span class="filter-result" id="filter-result">— consignments</span></div>
+        <div class="kpi-grid">
+          <article class="kpi-card orders-card"><div class="kpi-label">ORDERS IN VIEW <span class="kpi-icon">↗</span></div><div class="kpi-value" id="kpi-orders">—</div><div class="kpi-foot"><span class="tiny-accent"></span><span>Closed consignments</span><span class="kpi-note" id="kpi-order-note"></span></div><div class="kpi-spark" id="spark-orders"></div></article>
+          <article class="kpi-card"><div class="kpi-label">DELIVERED <span class="kpi-icon green">✓</span></div><div class="kpi-value" id="kpi-success">—<small>%</small></div><div class="kpi-foot"><span class="status-pill success" id="kpi-delivered-count">— delivered</span><span class="kpi-note">of all orders</span></div><div class="kpi-progress"><span id="success-progress"></span></div></article>
+          <article class="kpi-card"><div class="kpi-label">SLA BREACHES <span class="kpi-icon coral">!</span></div><div class="kpi-value" id="kpi-breaches">—</div><div class="kpi-foot"><span class="status-pill breach" id="kpi-breach-rate">—</span><span class="kpi-note">past the city SLA</span></div><div class="kpi-progress alert"><span id="breach-progress"></span></div></article>
+          <article class="kpi-card"><div class="kpi-label">AVG. DAILY RETURNS <span class="kpi-icon sand">↩</span></div><div class="kpi-value" id="kpi-returns">—<small>%</small></div><div class="kpi-foot"><span class="status-pill neutral" id="kpi-return-count">— returns</span><span class="kpi-note">mean of daily rates</span></div><div class="return-bars" id="return-bars"></div></article>
+        </div>
+        <div class="analytics-grid">
+          <article class="panel trend-panel"><div class="panel-head"><div><div class="panel-kicker">VOLUME / OUTCOME</div><h2>The route, day by day</h2></div><div class="legend"><span><i class="legend-dot delivered"></i>Delivered</span><span><i class="legend-dot returned"></i>Returned</span><span><i class="legend-dot lost"></i>Lost</span></div></div><div class="chart-wrap" id="trend-chart"></div><div class="panel-foot"><span>COUNT OF ORDERS BY CLOSE DATE</span><span id="trend-total">—</span></div></article>
+          <article class="panel mix-panel"><div class="panel-head"><div><div class="panel-kicker">FINAL STATUS</div><h2>How it landed</h2></div><span class="tiny-label">ALL OUTCOMES</span></div><div class="mix-content"><div class="donut" id="status-donut"><div><strong id="donut-total">—</strong><small>orders</small></div></div><div class="mix-legend" id="status-legend"></div></div><div class="mix-note"><span>↳</span><p><b id="mix-note-title">A note from the desk</b><br><span id="mix-note">Loading today's readout…</span></p></div></article>
+        </div>
+        <div class="bottom-grid">
+          <article class="panel city-panel"><div class="panel-head"><div><div class="panel-kicker">DESTINATION PERFORMANCE</div><h2>City by city</h2></div><span class="tiny-label">DELIVERED ORDERS</span></div><div id="city-chart" class="city-chart"></div><div class="panel-foot"><span>RANKED BY COMPLETED DELIVERIES</span><button class="text-button" data-jump="riders">See rider board ↗</button></div></article>
+          <article class="panel watch-panel"><div class="panel-head"><div><div class="panel-kicker">NEEDS A LOOK</div><h2>On the radar</h2></div><span class="radar-icon">◎</span></div><div id="watch-list" class="watch-list"></div><div class="panel-foot"><span>FLAGGED FROM PROVIDED LOGS</span><button class="text-button" data-jump="exceptions">View city changes ↗</button></div></article>
+        </div>
+        <footer class="page-foot"><span>Built from the supplied CarryBee assessment workbooks. Case-study data is fictional.</span><span>METHOD NOTES <a href="#" data-jump="sql">OPEN SQL NOTEBOOK ↗</a></span></footer>
+      </section>
+
+      <section class="view" id="view-riders"><div class="section-heading"><div class="eyebrow">THE PEOPLE BEHIND THE PARCELS</div><h1>Rider <em>board.</em></h1><p>Completed deliveries by assigned rider and destination. Names follow the supplied assessment file.</p></div><div class="rider-summary" id="rider-summary"></div><article class="panel table-panel"><div class="panel-head"><div><div class="panel-kicker">FIELD ROSTER</div><h2>Performance by rider</h2></div><input class="table-search" id="rider-search" placeholder="Find a rider or city…" aria-label="Search rider table"></div><div class="table-scroll"><table><thead><tr><th>RIDER</th><th>BASE</th><th>DELIVERIES</th><th>RETURNS</th><th>RETURN RATE</th><th>TENURE</th></tr></thead><tbody id="rider-table"></tbody></table></div><div class="panel-foot"><span>RETURN RATE = RETURNS / ALL ASSIGNED ORDERS</span><span id="rider-count">—</span></div></article><footer class="page-foot"><span>Tenure measured through the latest order close date in the dataset.</span><span><a href="#" data-jump="sql">VIEW SQL LOGIC ↗</a></span></footer></section>
+
+      <section class="view" id="view-exceptions"><div class="section-heading"><div class="eyebrow">ROUTE CHANGES / CUSTOMER REQUESTS</div><h1>When the address <em>moves.</em></h1><p>Every city-change event detected in the order logs, matched to the final order outcome and elapsed time.</p></div><div class="exception-summary" id="exception-summary"></div><article class="panel table-panel"><div class="panel-head"><div><div class="panel-kicker">CHANGE REGISTER</div><h2>City-change orders</h2></div><div class="table-tools"><select id="change-status"><option value="all">All outcomes</option><option>Delivery</option><option>Return</option><option>Lost</option></select><input class="table-search" id="change-search" placeholder="Search reason or order…" aria-label="Search city changes"></div></div><div class="table-scroll"><table><thead><tr><th>ORDER</th><th>ROUTE CHANGE REASON</th><th>FINAL OUTCOME</th><th>AGING</th><th>SLA</th></tr></thead><tbody id="change-table"></tbody></table></div><div class="panel-foot"><span>REASON PARSED FROM THE CITY-CHANGE LOG ENTRY</span><button class="text-button" id="export-changes">Export register ↧</button></div></article><footer class="page-foot"><span>One city-change event per flagged order in the supplied logs.</span><span><a href="#" data-jump="sql">VIEW SQL LOGIC ↗</a></span></footer></section>
+
+      <section class="view" id="view-sql"><div class="section-heading"><div class="eyebrow">THE RECIPE BEHIND THE READOUT</div><h1>SQL <em>notebook.</em></h1><p>Six assessment queries, their assumptions, and the result notes. PostgreSQL syntax; copy any query into your own database.</p></div><div class="assumption-strip"><span class="assumption-icon">i</span><p><b>Before the numbers.</b> Assessment data describes closed historical consignments. A successful delivery is <code>order_status = 'Delivery'</code>. SLA compares pickup to final close: 24 hours within the same city, 48 across cities. Date windows use order delivery date.</p></div><div class="sql-cards" id="sql-cards"></div><footer class="page-foot"><span>Schema names match the supplied workbook columns.</span><span><a href="analysis.sql" download>DOWNLOAD ALL QUERIES ↧</a></span></footer></section>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </main>
+  </div>
+  <script src="data/carrybee-data.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>
