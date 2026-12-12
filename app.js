@@ -165,7 +165,7 @@ function initializeControls() {
   $("#order-pickup-filter").innerHTML = `<option value="all">All cities</option>${cities.map((city) => `<option value="${escapeHtml(city)}">${escapeHtml(city)}</option>`).join("")}`;
   $("#order-delivery-filter").innerHTML = `<option value="all">All cities</option>${cities.map((city) => `<option value="${escapeHtml(city)}">${escapeHtml(city)}</option>`).join("")}`;
   $("#order-rider-filter").innerHTML = `<option value="all">All riders</option>${data.riders.map((r) => `<option value="${r.id}">${escapeHtml(r.name)} · ${r.id}</option>`).join("")}`;
-  $("#order-detail-select").innerHTML = [...orders].sort((a, b) => b.closedAt.localeCompare(a.closedAt)).map((o) => `<option value="${o.id}">Order ${o.id} · ${o.status}</option>`).join("");
+  $("#order-detail-select").innerHTML = [...data.orders].sort((a, b) => b.closedAt.localeCompare(a.closedAt)).map((o) => `<option value="${o.id}">Order ${o.id} · ${o.status}</option>`).join("");
   $("#change-detail-select").innerHTML = data.changes.map((c) => `<option value="${c.orderId}">Order ${c.orderId} · ${escapeHtml(c.reason.slice(0, 48))}</option>`).join("");
   $("#order-pickup-from").min = $("#order-pickup-to").min = dataRangeMin(data.orders, "pickedAt");
   $("#order-pickup-from").max = $("#order-pickup-to").max = dataRangeMax(data.orders, "pickedAt");
