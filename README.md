@@ -25,7 +25,7 @@ All dates and measurements are derived from the assessment workbooks. The date r
 
 ## Deploy with GitHub Pages
 
-The workflow in `.github/workflows/pages.yml` publishes the static site whenever a commit reaches `main`. In the repository's **Settings → Pages**, choose **GitHub Actions** as the build and deployment source. The repository must be public for the assessment's public demo requirement.
+In the repository's **Settings → Pages**, choose **Deploy from a branch**, then select `main` and `/(root)`. GitHub Pages will serve the static site from the repository root. The repository is public for the assessment demo requirement.
 
 The hosted URL will be `https://<account>.github.io/<repository>/` after GitHub Pages finishes its first deployment.
 
